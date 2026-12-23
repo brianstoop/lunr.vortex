@@ -40,6 +40,14 @@ class FCMDispatcherBaseTest extends FCMDispatcherTestCase
     }
 
     /**
+     * Test that the oauth token is not marked as set by default.
+     */
+    public function testOAuthTokenIsSetIsFalse(): void
+    {
+        $this->assertPropertyEquals('oauthTokenIsSet', FALSE);
+    }
+
+    /**
      * Test that the project_id is set to null by default.
      */
     public function testProjectIdIsSetToNull(): void

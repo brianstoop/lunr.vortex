@@ -44,6 +44,12 @@ class FCMDispatcher implements PushNotificationMultiDispatcherInterface
     protected ?string $oauthToken;
 
     /**
+     * Whether an OAuth token has been set.
+     * @var bool
+     */
+    protected bool $oauthTokenIsSet;
+
+    /**
      * FCM id of the project.
      * @var ?string
      */
@@ -100,12 +106,13 @@ class FCMDispatcher implements PushNotificationMultiDispatcherInterface
      */
     public function __construct(Session $http, LoggerInterface $logger)
     {
-        $this->http        = $http;
-        $this->logger      = $logger;
-        $this->oauthToken  = NULL;
-        $this->projectID   = NULL;
-        $this->clientEmail = NULL;
-        $this->privateKey  = NULL;
+        $this->http            = $http;
+        $this->logger          = $logger;
+        $this->oauthToken      = NULL;
+        $this->oauthTokenIsSet = FALSE;
+        $this->projectID       = NULL;
+        $this->clientEmail     = NULL;
+        $this->privateKey      = NULL;
     }
 
     /**
@@ -114,6 +121,7 @@ class FCMDispatcher implements PushNotificationMultiDispatcherInterface
     public function __destruct()
     {
         unset($this->oauthToken);
+        unset($this->oauthTokenIsSet);
         unset($this->projectID);
         unset($this->clientEmail);
         unset($this->privateKey);
@@ -193,7 +201,8 @@ class FCMDispatcher implements PushNotificationMultiDispatcherInterface
      */
     public function set_oauth_token(string $token): static
     {
-        $this->oauthToken = $token;
+        $this->oauthToken      = $token;
+        $this->oauthTokenIsSet = TRUE;
 
         return $this;
     }
@@ -212,6 +221,30 @@ class FCMDispatcher implements PushNotificationMultiDispatcherInterface
         $this->set_oauth_token($this->get_oauth_token($oauthLifetime));
 
         return $this;
+    }
+
+    /**
+     * Request an oauth token, unless one has already been set.
+     *
+     * Does nothing when the project id or credentials are missing.
+     *
+     * @return void
+     */
+    protected function configure_oauth_token_if_needed(): void
+    {
+        if ($this->oauthTokenIsSet || $this->projectID === NULL || $this->clientEmail === NULL || $this->privateKey === NULL)
+        {
+            return;
+        }
+
+        try
+        {
+            $this->configure_oauth_token();
+        }
+        catch (RuntimeException $e)
+        {
+            // Already logged by get_oauth_token(). push() reports the failed authentication.
+        }
     }
 
     /**
@@ -259,6 +292,8 @@ class FCMDispatcher implements PushNotificationMultiDispatcherInterface
         }
 
         $fcmResponse = $this->get_response();
+
+        $this->configure_oauth_token_if_needed();
 
         if ($this->oauthToken === NULL || $this->projectID === NULL)
         {
